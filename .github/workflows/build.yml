@@ -62,7 +62,7 @@ jobs:
         run: |
           $requiredFiles = @(
             "src-tauri/binaries/hybrid-brain-x86_64-pc-windows-msvc.exe",
-            "src-tauri/target/release/StorageXD.exe",
+            "src-tauri/target/release/storagexd-core.exe",
             "src-tauri/target/release/hybrid-brain.exe",
             "src-tauri/target/release/bundle/nsis/*.exe"
           )
