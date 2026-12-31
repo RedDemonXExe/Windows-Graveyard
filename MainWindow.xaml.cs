@@ -24,7 +24,7 @@ public partial class MainWindow : Window
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(45) };
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly ObservableCollection<MobileFolder> _folders = [];
-    private readonly string _settingsPath;
+    private readonly string _settingsPath = string.Empty;
     private readonly JsonSerializerOptions _jsonOptions = new() { WriteIndented = true };
     private MobileFolder? _openFolder;
     private bool _storageXdMode = true;
@@ -37,17 +37,49 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
-        InitializeComponent();
-        var appData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "BreakfastStudio");
-        Directory.CreateDirectory(appData);
-        _settingsPath = Path.Combine(appData, "storagexd_os.json");
-        LoadFolders();
-        MobileFolderGrid.ItemsSource = _folders;
-        _timer.Tick += TimerTick;
-        _timer.Start();
-        TimerTick(this, EventArgs.Empty);
-        Closed += (_, _) => _http.Dispose();
+        try
+        {
+            InitializeComponent();
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"StorageAI failed to initialize the main window: {ex}");
+            throw;
+        }
+
+        try
+        {
+            var appData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "BreakfastStudio");
+            Directory.CreateDirectory(appData);
+            _settingsPath = Path.Combine(appData, "storagexd_os.json");
+            LoadFolders();
+            MobileFolderGrid.ItemsSource = _folders;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"StorageAI failed to initialize folder data: {ex}");
+        }
+
+        try
+        {
+            _timer.Tick += TimerTick;
+            _timer.Start();
+            TimerTick(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"StorageAI failed to initialize telemetry: {ex}");
+        }
+
+        try
+        {
+            Closed += (_, _) => _http.Dispose();
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"StorageAI failed to register window cleanup: {ex}");
+        }
     }
 
     private void TimerTick(object? sender, EventArgs e)

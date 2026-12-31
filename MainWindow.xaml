@@ -4,8 +4,7 @@
         Title="StorageAI — Breakfast Studio"
         Width="1440" Height="900" MinWidth="1080" MinHeight="720"
         WindowStartupLocation="CenterScreen"
-        Background="#F4F7FB"
-        Icon="storageai.ico">
+        Background="#F4F7FB">
     <Window.Resources>
         <SolidColorBrush x:Key="Primary" Color="#2563EB"/>
         <SolidColorBrush x:Key="PrimarySoft" Color="#EAF1FF"/>
