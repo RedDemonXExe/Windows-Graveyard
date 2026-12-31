@@ -33,10 +33,21 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force src-tauri/binaries | Out-Null
-          cargo build --release --manifest-path src-tauri/Cargo.toml --bin hybrid-brain
-          Copy-Item src-tauri/target/release/hybrid-brain.exe `
-            src-tauri/binaries/hybrid-brain-x86_64-pc-windows-msvc.exe `
-            -Force
+
+          Push-Location src-tauri
+          cargo build --release --bin hybrid-brain
+          Pop-Location
+
+          $sidecarSource = "src-tauri/target/release/hybrid-brain.exe"
+          $sidecarDestination = "src-tauri/binaries/hybrid-brain-x86_64-pc-windows-msvc.exe"
+          if (-not (Test-Path $sidecarSource)) {
+            throw "HybridBrain build output is missing: $sidecarSource"
+          }
+
+          Copy-Item $sidecarSource $sidecarDestination -Force
+          if (-not (Test-Path $sidecarDestination)) {
+            throw "HybridBrain sidecar staging failed: $sidecarDestination"
+          }
 
       - name: Build Tauri application
         run: npm run tauri build
