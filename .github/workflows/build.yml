@@ -29,8 +29,36 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      - name: Build and stage HybridBrain sidecar
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force src-tauri/binaries | Out-Null
+          cargo build --release --manifest-path src-tauri/Cargo.toml --bin hybrid-brain
+          Copy-Item src-tauri/target/release/hybrid-brain.exe `
+            src-tauri/binaries/hybrid-brain-x86_64-pc-windows-msvc.exe `
+            -Force
+
       - name: Build Tauri application
         run: npm run tauri build
+
+      - name: Verify and list Windows build output
+        shell: pwsh
+        run: |
+          $requiredFiles = @(
+            "src-tauri/binaries/hybrid-brain-x86_64-pc-windows-msvc.exe",
+            "src-tauri/target/release/StorageXD.exe",
+            "src-tauri/target/release/hybrid-brain.exe",
+            "src-tauri/target/release/bundle/nsis/*.exe"
+          )
+          foreach ($requiredFile in $requiredFiles) {
+            if (-not (Test-Path $requiredFile)) {
+              throw "Required Windows build output is missing: $requiredFile"
+            }
+          }
+          Write-Host "=== Windows release directory ==="
+          Get-ChildItem src-tauri/target/release -Force | Format-Table -AutoSize
+          Write-Host "=== NSIS bundle directory ==="
+          Get-ChildItem src-tauri/target/release/bundle/nsis -Recurse -Force | Format-Table -AutoSize
 
       - name: Upload Windows build artifacts
         uses: actions/upload-artifact@v4

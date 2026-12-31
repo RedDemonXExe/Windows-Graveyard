@@ -9,6 +9,10 @@ edition = "2021"
 name = "storagexd_core"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[[bin]]
+name = "hybrid-brain"
+path = "src/bin/hybrid-brain.rs"
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 

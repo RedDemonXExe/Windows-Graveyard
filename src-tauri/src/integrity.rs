@@ -91,7 +91,7 @@ fn verify_integrity() -> Result<IntegrityStatus, String> {
 
     Ok(IntegrityStatus {
         valid: true,
-        message: "HybridBrain and Hybrid9e1Desktop integrity verified".to_string(),
+        message: "HybridBrain integrity verified".to_string(),
         checked_files,
     })
 }

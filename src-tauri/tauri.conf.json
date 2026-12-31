@@ -26,6 +26,7 @@
     "active": true,
     "targets": ["nsis"],
     "icon": ["icons/icon.ico"],
+    "externalBin": ["binaries/hybrid-brain"],
     "windows": {
       "nsis": {
         "installerHooks": "./windows/hooks.nsh"

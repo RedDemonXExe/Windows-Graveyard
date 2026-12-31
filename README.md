@@ -8,6 +8,7 @@ Rust, React, and TypeScript.
 - `src-tauri/` contains the Rust backend and Tauri application.
 - `src/` contains the React desktop shell.
 - `hybrid-brain/` contains the companion design and integration notes.
+- `src-tauri/src/bin/hybrid-brain.rs` is the bundled companion sidecar.
 - `assets/` contains application reference assets.
 
 ## Development
