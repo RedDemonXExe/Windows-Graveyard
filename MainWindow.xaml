@@ -94,6 +94,10 @@
                         <TextBlock Text="RAM" FontSize="10" FontWeight="Bold" Foreground="{StaticResource Slate}"/>
                         <TextBlock x:Name="RamGaugeText" FontSize="14" FontWeight="SemiBold"/>
                     </StackPanel>
+                    <StackPanel VerticalAlignment="Center" Margin="20,0">
+                        <TextBlock Text="CPU" FontSize="10" FontWeight="Bold" Foreground="{StaticResource Slate}"/>
+                        <TextBlock x:Name="CpuGaugeText" FontSize="14" FontWeight="SemiBold"/>
+                    </StackPanel>
                     <TextBox x:Name="QuickAskBox" Width="260" Height="42" VerticalContentAlignment="Center"
                              Margin="18,0,8,0" Padding="16,0" BorderBrush="#D9E3EF" BorderThickness="1"
                              Background="#F8FAFC" FontSize="13" Text="✨ Ask StorageAI" Foreground="#64748B"

@@ -4,8 +4,8 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Management;
 using System.Net.Http;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -30,6 +30,10 @@ public partial class MainWindow : Window
     private bool _storageXdMode = true;
     private bool _isAsking;
     private readonly Dictionary<string, string> _offlineKnowledge = BuildOfflineKnowledge();
+    private static ulong _previousIdleTicks;
+    private static ulong _previousKernelTicks;
+    private static ulong _previousUserTicks;
+    private static bool _hasCpuSample;
 
     public MainWindow()
     {
@@ -52,6 +56,7 @@ public partial class MainWindow : Window
         DateText.Text = DateTime.Now.ToString("dddd, MMM d");
         DriveGaugeText.Text = GetDriveFree();
         RamGaugeText.Text = GetRamUsage();
+        CpuGaugeText.Text = GetCpuUsage();
     }
 
     private static string GetDriveFree()
@@ -72,22 +77,94 @@ public partial class MainWindow : Window
     {
         try
         {
-            using var search = new ManagementObjectSearcher(
-                "SELECT TotalVisibleMemorySize,FreePhysicalMemory FROM Win32_OperatingSystem");
-            foreach (ManagementObject item in search.Get())
-            {
-                var total = Convert.ToDouble(item["TotalVisibleMemorySize"]);
-                var free = Convert.ToDouble(item["FreePhysicalMemory"]);
-                var used = (total - free) / total * 100;
-                return $"{used:N0}% used";
-            }
+            var memoryStatus = new MemoryStatusEx();
+            memoryStatus.Length = (uint)Marshal.SizeOf<MemoryStatusEx>();
+            if (!GlobalMemoryStatusEx(ref memoryStatus) || memoryStatus.TotalPhys == 0)
+                return "Unavailable";
+
+            var used = (memoryStatus.TotalPhys - memoryStatus.AvailPhys) /
+                (double)memoryStatus.TotalPhys * 100;
+            return $"{used:N0}% used";
         }
         catch
         {
-            // WMI can be unavailable in restricted or remote environments.
+            return "Unavailable";
         }
+    }
 
-        return "Unavailable";
+    private static string GetCpuUsage()
+    {
+        try
+        {
+            if (!GetSystemTimes(out var idleTime, out var kernelTime, out var userTime))
+                return "Unavailable";
+
+            var idleTicks = FileTimeToTicks(idleTime);
+            var kernelTicks = FileTimeToTicks(kernelTime);
+            var userTicks = FileTimeToTicks(userTime);
+
+            if (!_hasCpuSample)
+            {
+                _previousIdleTicks = idleTicks;
+                _previousKernelTicks = kernelTicks;
+                _previousUserTicks = userTicks;
+                _hasCpuSample = true;
+                return "0% used";
+            }
+
+            var idleDelta = idleTicks - _previousIdleTicks;
+            var kernelDelta = kernelTicks - _previousKernelTicks;
+            var userDelta = userTicks - _previousUserTicks;
+            var totalDelta = kernelDelta + userDelta;
+
+            _previousIdleTicks = idleTicks;
+            _previousKernelTicks = kernelTicks;
+            _previousUserTicks = userTicks;
+
+            if (totalDelta == 0)
+                return "Unavailable";
+
+            var busyTicks = kernelDelta + userDelta - idleDelta;
+            var usage = Math.Clamp(busyTicks / (double)totalDelta * 100, 0, 100);
+            return $"{usage:N0}% used";
+        }
+        catch
+        {
+            return "Unavailable";
+        }
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GlobalMemoryStatusEx(ref MemoryStatusEx buffer);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetSystemTimes(out FileTime idleTime, out FileTime kernelTime,
+        out FileTime userTime);
+
+    private static ulong FileTimeToTicks(FileTime fileTime) =>
+        ((ulong)fileTime.HighDateTime << 32) | fileTime.LowDateTime;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MemoryStatusEx
+    {
+        public uint Length;
+        public uint MemoryLoad;
+        public ulong TotalPhys;
+        public ulong AvailPhys;
+        public ulong TotalPageFile;
+        public ulong AvailPageFile;
+        public ulong TotalVirtual;
+        public ulong AvailVirtual;
+        public ulong AvailExtendedVirtual;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FileTime
+    {
+        public uint LowDateTime;
+        public uint HighDateTime;
     }
 
     private void SwitchToOriginal_Click(object sender, RoutedEventArgs e) => SetMode(false);
