@@ -35,8 +35,13 @@ jobs:
           New-Item -ItemType Directory -Force src-tauri/binaries | Out-Null
 
           Push-Location src-tauri
-          cargo build --release --bin hybrid-brain
-          Pop-Location
+          try {
+            $env:TAURI_CONFIG = '{"bundle":{"externalBin":[]}}'
+            cargo build --release --bin hybrid-brain
+          } finally {
+            Remove-Item Env:TAURI_CONFIG -ErrorAction SilentlyContinue
+            Pop-Location
+          }
 
           $sidecarSource = "src-tauri/target/release/hybrid-brain.exe"
           $sidecarDestination = "src-tauri/binaries/hybrid-brain-x86_64-pc-windows-msvc.exe"
