@@ -9,57 +9,34 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - name: Generate application icon
-        shell: pwsh
-        run: |
-          Add-Type -AssemblyName System.Drawing
-          $bmp = New-Object System.Drawing.Bitmap 256,256
-          $g = [System.Drawing.Graphics]::FromImage($bmp)
-          $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
-          $g.Clear([System.Drawing.Color]::FromArgb(244,247,251))
-          $brush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(37,99,235))
-          $g.FillEllipse($brush,40,40,176,176)
-          $white = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::White)
-          $g.FillRectangle($white,82,118,92,18)
-          $g.FillRectangle($white,82,158,92,18)
-          $font = New-Object System.Drawing.Font('Segoe UI',42,[System.Drawing.FontStyle]::Bold)
-          $g.DrawString('S',$font,$white,95,45)
-          $icon = [System.Drawing.Icon]::FromHandle($bmp.GetHicon())
-          $fs = [System.IO.File]::Create("storageai.ico")
-          $icon.Save($fs)
-          $fs.Close()
-          $icon.Dispose()
-          $g.Dispose()
-          $bmp.Dispose()
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
-          dotnet-version: 8.0.x
+          node-version: lts/*
+          cache: npm
 
-      - name: Publish
-        shell: pwsh
-        run: >
-          dotnet publish StorageAI.csproj -c Release -r win-x64 --self-contained true
-          -p:PublishSingleFile=true
-          -p:IncludeNativeLibrariesForSelfExtract=true
-          -p:EnableCompressionInSingleFile=true
-          -o publish
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
 
-      - name: Compile Inno Setup installer
-        shell: cmd
-        run: '"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss'
+      - name: Cache Rust dependencies
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
 
-      - name: Upload portable executable
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build Tauri application
+        run: npm run tauri build
+
+      - name: Upload Windows build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: StorageAI-Portable-EXE
-          path: publish/StorageAI.exe
-
-      - name: Upload Windows installer
-        uses: actions/upload-artifact@v4
-        with:
-          name: StorageAI-Windows-Installer
-          path: dist_setup/StorageAISetup.exe
+          name: StorageAI-Windows
+          if-no-files-found: error
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/*.exe
