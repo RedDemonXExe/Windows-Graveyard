@@ -4,6 +4,7 @@ version = "2.0.0"
 description = "StorageXD native Windows storage and integrity core"
 authors = ["StorageXD"]
 edition = "2021"
+default-run = "storagexd-core"
 
 [lib]
 name = "storagexd_core"
