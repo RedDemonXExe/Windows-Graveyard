@@ -1,0 +1,70 @@
+name: GraveyardOS CI
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust dependencies
+        uses: swatinem/rust-cache@v2
+
+      - name: Build release workspace
+        run: cargo build --workspace --release
+
+      - name: Stage and verify
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist/graveyard-stage | Out-Null
+          $binaries = @(
+            "graveyard-shell.exe",
+            "graveyard-fs.exe",
+            "graveyard-term.exe",
+            "system5050.exe"
+          )
+          foreach ($binary in $binaries) {
+            $source = "target/release/$binary"
+            $destination = "dist/graveyard-stage/$binary"
+            Copy-Item $source $destination -Force
+            if (-not (Test-Path $destination)) {
+              throw "Required binary is missing: $destination"
+            }
+            $size = (Get-Item $destination).Length
+            Write-Host "$destination`: $size bytes"
+            if ($size -lt 100KB) {
+              throw "Required binary is under 100 KB: $destination"
+            }
+          }
+
+      - name: Smoke tests
+        shell: pwsh
+        run: |
+          .\dist\graveyard-stage\graveyard-fs.exe --path . --json
+          .\dist\graveyard-stage\system5050.exe --status
+
+      - name: Compile Inno Setup installer
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer\GraveyardOS.iss
+          if (-not (Test-Path "dist\GraveyardOS-Setup.exe")) {
+            throw "Installer output is missing: dist\GraveyardOS-Setup.exe"
+          }
+          $installerSize = (Get-Item "dist\GraveyardOS-Setup.exe").Length
+          Write-Host "dist\GraveyardOS-Setup.exe: $installerSize bytes"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GraveyardOS-Setup-x64
+          path: dist/GraveyardOS-Setup.exe
+          if-no-files-found: error

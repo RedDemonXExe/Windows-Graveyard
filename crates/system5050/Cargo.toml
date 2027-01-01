@@ -1,0 +1,10 @@
+[package]
+name = "system5050"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+sysinfo = "0.33"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.55"
