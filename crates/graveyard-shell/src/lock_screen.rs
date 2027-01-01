@@ -4,7 +4,7 @@ use crate::theme::{
 use crate::wallpaper::WallpaperEngine;
 use eframe::egui::{
     Align, Align2, Area, CentralPanel, Color32, Context, FontId, Key, Layout, Order, Pos2, Rect,
-    Sense, Stroke, TextEdit, Vec2,
+    Sense, TextEdit, Vec2,
 };
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -115,7 +115,12 @@ fn draw_avatar(painter: &eframe::egui::Painter, center: Pos2) {
         33.0,
         Color32::from_rgba_unmultiplied(18, 25, 42, 220),
     );
-    painter.circle_stroke(center, 33.0, Stroke::new(1.0_f32, ACCENT_CYAN));
+    painter.circle_filled(center, 33.0, ACCENT_CYAN);
+    painter.circle_filled(
+        center,
+        31.0,
+        Color32::from_rgba_unmultiplied(18, 25, 42, 220),
+    );
     painter.circle_filled(
         center - Vec2::new(0.0, 8.0),
         10.0,

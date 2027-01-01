@@ -1830,6 +1830,7 @@ dependencies = [
  "rfd",
  "serde",
  "serde_json",
+ "sysinfo",
 ]
 
 [[package]]

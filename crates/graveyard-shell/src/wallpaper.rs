@@ -267,21 +267,6 @@ fn draw_gradient(ctx: &Context, rect: Rect, preset: WallpaperPreset) {
         vertices,
         texture_id: egui::TextureId::default(),
     });
-
-    let glow = match preset {
-        WallpaperPreset::TwilightAurora => Color32::from_rgba_unmultiplied(56, 189, 248, 22),
-        WallpaperPreset::MidnightOcean => Color32::from_rgba_unmultiplied(34, 211, 238, 24),
-        WallpaperPreset::ObsidianSlate => Color32::from_rgba_unmultiplied(148, 163, 184, 18),
-        WallpaperPreset::CyberNebula => Color32::from_rgba_unmultiplied(168, 85, 247, 28),
-    };
-    let center = rect.center() + Vec2::new(rect.width() * 0.18, -rect.height() * 0.12);
-    for radius in (90..=420).step_by(55) {
-        painter.circle_filled(
-            center,
-            radius as f32,
-            Color32::from_rgba_unmultiplied(glow.r(), glow.g(), glow.b(), 5),
-        );
-    }
 }
 
 fn mix(a: Color32, b: Color32, t: f32) -> Color32 {

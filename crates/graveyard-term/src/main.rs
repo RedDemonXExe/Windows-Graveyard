@@ -112,7 +112,8 @@ impl TerminalApp {
 
         fn check_version() -> String {
             [
-                "Graveyard Windows 11 5050",
+                "GraveyardOS G-5050",
+                "Generation 50 • Model 50 | Windows Upgrade & Protest Edition",
                 "Kernel: Windows NT 11 (x64) | Shell: Active | Recovery Module: System5050",
             ]
             .join("\n")
