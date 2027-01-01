@@ -42,6 +42,12 @@ struct ExtensionSummary {
 }
 
 #[derive(Serialize)]
+struct ChildDirectory {
+    name: String,
+    path: String,
+}
+
+#[derive(Serialize)]
 struct ScanReport {
     path: String,
     total_bytes: u64,
@@ -51,6 +57,7 @@ struct ScanReport {
     errors_skipped: u64,
     top_files: Vec<FileSummary>,
     extensions: Vec<ExtensionSummary>,
+    child_dirs: Vec<ChildDirectory>,
 }
 
 fn entry_name(entry: &DirEntry) -> String {
@@ -91,6 +98,7 @@ fn scan(args: &Args) -> Result<ScanReport, Box<dyn Error>> {
     let mut truncated = false;
     let mut top_files: Vec<(u64, String, String)> = Vec::new();
     let mut extensions: HashMap<String, (usize, u64)> = HashMap::new();
+    let mut child_dirs = Vec::new();
     let mut entries_seen = 0_usize;
 
     let mut walker = WalkDir::new(&args.path)
@@ -118,6 +126,12 @@ fn scan(args: &Args) -> Result<ScanReport, Box<dyn Error>> {
         }
         if entry.file_type().is_dir() {
             dir_count = dir_count.saturating_add(1);
+            if entry.depth() == 1 {
+                child_dirs.push(ChildDirectory {
+                    name: entry_name(&entry),
+                    path: entry.path().to_string_lossy().into_owned(),
+                });
+            }
             continue;
         }
         if !entry.file_type().is_file() {
@@ -164,6 +178,8 @@ fn scan(args: &Args) -> Result<ScanReport, Box<dyn Error>> {
             .then_with(|| left.ext.cmp(&right.ext))
     });
     extensions.truncate(10);
+    child_dirs.sort_by(|left, right| left.name.cmp(&right.name));
+    child_dirs.truncate(100);
 
     Ok(ScanReport {
         path: args.path.to_string_lossy().into_owned(),
@@ -174,6 +190,7 @@ fn scan(args: &Args) -> Result<ScanReport, Box<dyn Error>> {
         errors_skipped,
         top_files,
         extensions,
+        child_dirs,
     })
 }
 
@@ -194,6 +211,10 @@ fn print_human(report: &ScanReport) {
             "  {}  {} files  {} bytes",
             extension.ext, extension.count, extension.bytes
         );
+    }
+    println!("Child directories:");
+    for directory in &report.child_dirs {
+        println!("  {}", directory.path);
     }
 }
 

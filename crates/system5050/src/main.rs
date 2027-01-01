@@ -147,7 +147,9 @@ fn interactive() -> Result<(), String> {
     let mut system = process_snapshot();
     println!("{}", shell_status_text(&mut system)?);
     loop {
-        print!("[R] Restore Windows Explorer | [B] Backup Shell Key | [Q] Quit: ");
+        print!(
+            "[R] Restore Windows Explorer | [E] Enable GraveyardOS Shell | [B] Backup Shell Key | [Q] Quit: "
+        );
         io::stdout()
             .flush()
             .map_err(|error| format!("Unable to read terminal: {error}"))?;
@@ -157,6 +159,7 @@ fn interactive() -> Result<(), String> {
             .map_err(|error| format!("Unable to read terminal: {error}"))?;
         match input.trim().to_ascii_uppercase().as_str() {
             "R" => restore_explorer()?,
+            "E" => enable_shell()?,
             "B" => backup_shell()?,
             "Q" => return Ok(()),
             _ => println!("Invalid selection"),
@@ -173,12 +176,49 @@ fn run() -> Result<(), String> {
         backup_shell()?;
     } else if arguments.iter().any(|argument| argument == "--restore") {
         restore_explorer()?;
+    } else if arguments
+        .iter()
+        .any(|argument| argument == "--enable-shell")
+    {
+        enable_shell()?;
     } else if arguments.is_empty() {
         interactive()?;
     } else {
         return Err(format!("Unknown arguments: {}", arguments.join(" ")));
     }
+
     Ok(())
+}
+
+#[cfg(target_os = "windows")]
+fn enable_shell() -> Result<(), String> {
+    backup_shell()?;
+    let executable =
+        env::current_exe().map_err(|error| format!("Unable to resolve System5050: {error}"))?;
+    let graveyard_shell = executable
+        .parent()
+        .ok_or_else(|| "Unable to resolve GraveyardOS installation directory".to_owned())?
+        .join("graveyard-shell.exe");
+    if !graveyard_shell.is_file() {
+        return Err(format!("Missing {}", graveyard_shell.display()));
+    }
+    let graveyard_shell = graveyard_shell.to_string_lossy().into_owned();
+    set_shell(&graveyard_shell)?;
+    match read_shell()? {
+        Some(value) if value.eq_ignore_ascii_case(&graveyard_shell) => {
+            println!("GraveyardOS shell enabled: {graveyard_shell}");
+            Ok(())
+        }
+        Some(value) => Err(format!(
+            "Verification failed: Shell registry value is '{value}'"
+        )),
+        None => Err("Verification failed: Shell registry value is missing".to_owned()),
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn enable_shell() -> Result<(), String> {
+    Err("System5050 registry operations require Windows".to_owned())
 }
 
 fn main() {

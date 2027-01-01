@@ -1,4 +1,4 @@
-use crossterm::event::{self, Event, KeyCode, KeyModifiers};
+use crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers, MouseEventKind};
 use crossterm::execute;
 use crossterm::terminal::{
     disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen,
@@ -22,6 +22,15 @@ struct TerminalApp {
     history_index: Option<usize>,
     scroll: u16,
     should_exit: bool,
+}
+
+struct TerminalGuard;
+
+impl Drop for TerminalGuard {
+    fn drop(&mut self) {
+        let _ = disable_raw_mode();
+        let _ = execute!(io::stdout(), LeaveAlternateScreen);
+    }
 }
 
 impl TerminalApp {
@@ -110,7 +119,7 @@ impl TerminalApp {
         };
         self.history_index = Some(next);
         self.input = self.history[next].clone();
-        self.cursor = self.input.len();
+        self.cursor = self.input.chars().count();
     }
 
     fn history_next(&mut self) {
@@ -125,7 +134,7 @@ impl TerminalApp {
             let next = index + 1;
             self.history_index = Some(next);
             self.input = self.history[next].clone();
-            self.cursor = self.input.len();
+            self.cursor = self.input.chars().count();
         }
     }
 
@@ -139,22 +148,32 @@ impl TerminalApp {
             KeyCode::Backspace => {
                 if self.cursor > 0 {
                     self.cursor -= 1;
-                    self.input.remove(self.cursor);
+                    if let Some((index, _)) = self.input.char_indices().nth(self.cursor) {
+                        self.input.remove(index);
+                    }
                 }
             }
             KeyCode::Delete => {
-                if self.cursor < self.input.len() {
-                    self.input.remove(self.cursor);
+                if self.cursor < self.input.chars().count() {
+                    if let Some((index, _)) = self.input.char_indices().nth(self.cursor) {
+                        self.input.remove(index);
+                    }
                 }
             }
             KeyCode::Left => self.cursor = self.cursor.saturating_sub(1),
-            KeyCode::Right => self.cursor = (self.cursor + 1).min(self.input.len()),
+            KeyCode::Right => self.cursor = (self.cursor + 1).min(self.input.chars().count()),
             KeyCode::Up => self.history_previous(),
             KeyCode::Down => self.history_next(),
             KeyCode::PageUp => self.scroll = self.scroll.saturating_add(10),
             KeyCode::PageDown => self.scroll = self.scroll.saturating_sub(10),
             KeyCode::Char(character) => {
-                self.input.insert(self.cursor, character);
+                let index = self
+                    .input
+                    .char_indices()
+                    .nth(self.cursor)
+                    .map(|(index, _)| index)
+                    .unwrap_or(self.input.len());
+                self.input.insert(index, character);
                 self.cursor += 1;
             }
             _ => {}
@@ -276,30 +295,31 @@ fn drives() -> String {
 
 fn run_terminal() -> io::Result<()> {
     enable_raw_mode()?;
-    let mut stdout = io::stdout();
-    execute!(stdout, EnterAlternateScreen)?;
-    let backend = ratatui::backend::CrosstermBackend::new(stdout);
+    let _terminal_guard = TerminalGuard;
+    execute!(io::stdout(), EnterAlternateScreen)?;
+    let backend = ratatui::backend::CrosstermBackend::new(io::stdout());
     let mut terminal = ratatui::Terminal::new(backend)?;
     let mut app = TerminalApp::new();
 
     while !app.should_exit {
         terminal.draw(|frame| app.render(frame))?;
         if event::poll(Duration::from_millis(50))? {
-            if let Event::Key(key) = event::read()? {
-                app.handle_key(key);
+            match event::read()? {
+                Event::Key(key) if key.kind == KeyEventKind::Press => app.handle_key(key),
+                Event::Mouse(mouse) => match mouse.kind {
+                    MouseEventKind::ScrollUp => app.scroll = app.scroll.saturating_add(5),
+                    MouseEventKind::ScrollDown => app.scroll = app.scroll.saturating_sub(5),
+                    _ => {}
+                },
+                _ => {}
             }
         }
     }
 
-    disable_raw_mode()?;
-    execute!(terminal.backend_mut(), LeaveAlternateScreen)?;
     terminal.show_cursor()?;
     Ok(())
 }
 
 fn main() -> io::Result<()> {
-    let result = run_terminal();
-    let _ = disable_raw_mode();
-    let _ = execute!(io::stdout(), LeaveAlternateScreen);
-    result
+    run_terminal()
 }
