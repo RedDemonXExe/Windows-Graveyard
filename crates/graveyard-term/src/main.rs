@@ -57,6 +57,7 @@ impl TerminalApp {
             "  procs             List top processes by memory".to_owned(),
             "  drives            List mounted drives".to_owned(),
             "  shell-status      Show System5050 shell status".to_owned(),
+            "  checkversionOSg-  Show Graveyard Windows 11 version".to_owned(),
             "  clear             Clear the output buffer".to_owned(),
             "  help              Show this help".to_owned(),
             "  exit              Exit Graveyard Term".to_owned(),
@@ -99,6 +100,7 @@ impl TerminalApp {
         }
 
         match command.to_ascii_lowercase().as_str() {
+            "checkversionosg-" => self.append(&check_version()),
             "procs" => self.append(&processes()),
             "drives" => self.append(&drives()),
             "shell-status" => self.append(&run_sibling("system5050.exe", &["--status"])),
@@ -106,6 +108,14 @@ impl TerminalApp {
             "help" => self.append(&Self::help_lines().join("\n")),
             "exit" => self.should_exit = true,
             _ => self.append(&forward_command(&command)),
+        }
+
+        fn check_version() -> String {
+            [
+                "Graveyard Windows 11 5050",
+                "Kernel: Windows NT 11 (x64) | Shell: Active | Recovery Module: System5050",
+            ]
+            .join("\n")
         }
     }
 
